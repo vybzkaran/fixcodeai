@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /payments/
+
+Sitemap: https://app.fixcodeai.site/sitemap.xml

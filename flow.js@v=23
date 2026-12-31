@@ -1,0 +1,375 @@
+/* The moving waves, the welcome party, the pay-first front page and the live coding screen. */
+const CALM=matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+/* ---------- Waves ---------- */
+const WAVES=(()=>{
+ const FRAG=`precision highp float;uniform vec2 Z;uniform float t;
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+vec2 cells(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y);vec2 o=vec2(h(i+g),h(i+g+7.7));float d=length(g+o-f);if(d<a){b=a;a=d;}else if(d<b)b=d;}return vec2(a,b-a);}
+float V(float x){float l=.235*(1.-smoothstep(.06,.60,x))+.03*sin(x*5.+.6),r=.62*pow(smoothstep(.46,1.12,x),1.35);float a=mix(.52,1.,smoothstep(.45,1.3,Z.x/Z.y));return .105+(l+r)*a+.010*sin(x*6.+t*.45)+.007*sin(x*11.-t*.33);}
+float T(float x){return (.72+.28*smoothstep(.45,1.3,Z.x/Z.y))*(.40*(1.-smoothstep(.02,.47,x))+.29*smoothstep(.66,.98,x));}
+float fold(float d,float w){return d>0.?exp(-d/w)*smoothstep(0.,w*.22,d):-.75*exp(d/(w*.8))*smoothstep(0.,-w*.22,d);}
+void ball(inout vec3 c,vec2 p,vec2 o,float r,float k,vec3 hi,vec3 lo){vec2 q=(p-o)/r;float e=length(q);if(e>1.35)return;
+ vec2 big=cells(p*k*.30+o*9.),a=cells(p*k*1.7+big.x*1.5);e+=(big.x-.45)*.42+(a.x-.4)*.16;if(e>1.05)return;
+ float clump=1.-smoothstep(.0,.85,big.x),bead=1.-smoothstep(.0,.75,a.x),top=clamp(.52+q.y*.42-q.x*.10,0.,1.);
+ vec3 v=mix(lo,hi,clamp(clump*.62+top*.45+bead*.26-.36,0.,1.));v*=.74+.26*smoothstep(.0,.30,big.y);v+=hi*.42*pow(bead,4.)*clump*top;c=mix(c,v,smoothstep(1.03,.95,e));}
+void main(){vec2 u=gl_FragCoord.xy/Z;float A=Z.x/Z.y,x=u.x;vec2 p=vec2(x*A,u.y);
+ float y=V(x),s=(V(x+.01)-V(x-.01))/(.02*A),k=1./sqrt(1.+s*s),d=(u.y-y)*k,w=T(x),px=1.5/Z.y;
+ vec3 base=mix(vec3(.47,.565,.60),vec3(.635,.735,.77),smoothstep(-.1,1.1,x*.62+u.y*.42));base+=vec3(.06,.065,.065)*exp(-length((u-vec2(.90,.94))*vec2(1.1,1.5))*2.6);
+ vec3 c=base;
+ if(d>0.){ /* the wide sheet above the curve */
+  float right=smoothstep(.42,1.,x),left=1.-smoothstep(.0,.42,x),b=.006*sin(x*7.+t*.4);
+  float L=0.;L+=.34*fold(d-(.030+b),.055);
+  L+=.25*right*fold(d-(.085+.12*right+b*2.),.10);L+=.13*right*fold(d-(.20+.19*right-b*3.),.12);
+  L+=.34*left*fold(d-(.05+.13*left+b*2.),.075);L-=.16*exp(-pow((d-.16)/.10,2.))*(1.-right)*(1.-left);
+  L+=.05*exp(-pow((u.y-.86-.16*(x-.75)-.02*sin(t*.2))/.045,2.))*smoothstep(.45,.8,x);
+  c+=vec3(1.,.99,.985)*L*(1.-smoothstep(.30,.60,d)*.7);c=mix(c,min(c,vec3(.71,.80,.835)),smoothstep(.62,.80,u.y));
+  c=mix(c,vec3(.93,.965,.98),.85*exp(-pow((d-.013)/.0075,2.)));c=mix(c,vec3(.33,.45,.48),.75*exp(-pow((d-.0245)/.0055,2.)));
+ }else{float in_=-d,deep=w*k-in_;
+  if(deep>0.){ /* the garden pockets */
+   c=mix(vec3(.19,.34,.345),vec3(.05,.115,.12),smoothstep(0.,.20,in_));c+=vec3(.05,.10,.10)*n(p*9.+t*.05);
+   float stalk=smoothstep(.80,1.,abs(sin(p.x*46.+n(p*7.)*7.)))*smoothstep(.03,.10,in_);c+=vec3(.05,.10,.09)*stalk;
+   vec3 gh=vec3(.53,.62,.36),gl=vec3(.07,.14,.08),wh=vec3(.74,.84,.86),wl=vec3(.22,.38,.40);float sw=.004*sin(t*.8);
+   if(x<.55){ball(c,p,vec2(.345*A*.62+sw,.205),.085,58.,gh,gl);ball(c,p,vec2(.235*A*.62-sw,.13),.10,54.,gh*.92,gl);ball(c,p,vec2(.475*A*.62+sw,.115),.085,62.,gh*.95,gl);
+    ball(c,p,vec2(.40*A*.62,.035),.105,30.,wh,wl);ball(c,p,vec2(.57*A*.62,.03),.085,34.,wh,wl);ball(c,p,vec2(.10*A*.62,.03),.10,32.,wh*.9,wl);}
+   else{float Y=V(.93);ball(c,p,vec2(A*1.0,Y-.075),.10,32.,wh,wl);ball(c,p,vec2(A*.915+sw,Y-.13),.085,58.,gh,gl);ball(c,p,vec2(A*.985-sw,Y-.20),.10,54.,gh*.95,gl);ball(c,p,vec2(A*.86+sw,V(.86)-.155),.06,64.,gh,gl);}
+   c*=.42+.58*smoothstep(0.,.05,in_);c+=vec3(.20,.62,.58)*(.55*exp(-pow((in_-.008)/.0045,2.))+.35*exp(-pow((deep-.006)/.005,2.)));
+  }else{float g=-deep; /* the sheet in front */
+   float right=smoothstep(.5,1.,x);float L=.36*fold(g-.004,.075)-.05;L+=.24*fold(g-(.12+.10*right+.008*sin(x*8.-t*.5)),.085);L+=.20*right*fold(g-(.25+.12*right),.09);
+   c=mix(base,vec3(.60,.69,.73),.5)+L;c=mix(c,vec3(.95,.98,.99),.9*exp(-pow((g-.011)/.008,2.)));
+   c=mix(c,vec3(.30,.44,.46),.55*exp(-pow(g/.004,2.)));}
+ }
+ if(A>1.2){ /* the chrome piece lying along the curve */
+  float a=smoothstep(.605,.625,x)*smoothstep(.845,.825,x),m=smoothstep(.672,.70,x)*smoothstep(.785,.757,x),R=mix(.0125+.0022*sin(x*A*330.),.034,m),q=(d+.030)/R;
+  if(a>0.){float o=1.-smoothstep(1.-px/R*1.5,1.,abs(q));float z=sqrt(max(0.,1.-q*q));vec3 v=mix(vec3(.10,.135,.15),vec3(.36,.43,.46),smoothstep(-1.,.8,q));v+=vec3(.75,.82,.85)*exp(-pow((q-.42)/.13,2.));v+=vec3(.28,.33,.35)*exp(-pow((q+.55)/.10,2.));v*=.35+.65*z;v*=mix(.62+.38*sin(x*A*330.),1.,m);
+   float seam=exp(-pow((x-.69)*A/.004,2.))+exp(-pow((x-.767)*A/.004,2.));v*=1.-.7*min(1.,seam);c*=1.-.45*a*exp(-max(0.,abs(q)-1.)*R*38.)*step(1.,abs(q));c=mix(c,v,o*a);}
+ }
+ c+=(h(gl_FragCoord.xy+fract(t))-.5)*.010;gl_FragColor=vec4(clamp(c,0.,1.),1.);}`;
+ let gl=null,canvas=null,size,time,scale=.7,moving=false,last=0,slow=0,clock=0,frame=0;
+ function start(){
+  canvas=document.getElementById("waves");if(!canvas)return;
+  gl=canvas.getContext("webgl",{alpha:false,antialias:false,powerPreference:"low-power"});if(!gl)return;
+  const make=(type,text)=>{const s=gl.createShader(type);gl.shaderSource(s,text);gl.compileShader(s);return s},prog=gl.createProgram();
+  gl.attachShader(prog,make(gl.VERTEX_SHADER,"attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}"));gl.attachShader(prog,make(gl.FRAGMENT_SHADER,FRAG));gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){gl=null;return}
+  gl.useProgram(prog);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(prog,0,"a");gl.vertexAttribPointer(gl.getAttribLocation(prog,"a"),2,gl.FLOAT,false,0,0);
+  size=gl.getUniformLocation(prog,"Z");time=gl.getUniformLocation(prog,"t");canvas.classList.add("on");
+  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();moving=false;canvas.classList.remove("on")});
+  addEventListener("resize",()=>{clearTimeout(start.wait);start.wait=setTimeout(paint,120)});paint();
+ }
+ function paint(){
+  if(!gl)return;const wide=canvas.clientWidth,high=canvas.clientHeight;if(!wide||!high)return;
+  const k=Math.min(scale*Math.min(devicePixelRatio||1,1.5),1280*scale/.7/wide),w=Math.max(2,Math.round(wide*k)),h=Math.max(2,Math.round(high*k));
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
+  gl.uniform2f(size,w,h);gl.uniform1f(time,clock+20);gl.drawArrays(gl.TRIANGLES,0,3);
+ }
+ function tick(now){
+  if(!moving)return;frame=requestAnimationFrame(tick);
+  if(document.hidden||scrollY>innerHeight*.9)return;
+  const gap=now-last;if(gap<31)return;last=now;if(gap<400){clock+=gap/1000;
+   /* A slow phone gets fewer pixels first, then a still picture. The page never waits for the waves. */
+   slow=gap>75?slow+1:Math.max(0,slow-.5);if(slow>14){slow=0;if(scale>.4)scale-=.17;else{moving=false;return}}}
+  paint();
+ }
+ return {start,go(on){if(!gl)return;on=on&&!CALM;if(on&&!moving){moving=true;last=0;frame=requestAnimationFrame(tick)}else if(!on){moving=false;cancelAnimationFrame(frame)}}};
+})();
+
+/* ---------- Carols: old songs that belong to everyone, played on bells, a soft choir and sleigh bells ----------
+   Each word is note=beats (one beat when left out). Chords are one for each bar. */
+const JINGLE="E5 E5 E5=2 E5 E5 E5=2 E5 G5 C5=1.5 D5=.5 E5=4 F5 F5 F5=1.5 F5=.5 F5 E5 E5 E5=.5 E5=.5";
+const CAROLS=[
+ ["Jingle Bells",.27,4,"G4 E5 D5 C5 G4=3 G4=.5 G4=.5 G4 E5 D5 C5 A4=4 A4 F5 E5 D5 B4=4 G5 G5 F5 D5 E5=4 G4 E5 D5 C5 G4=4 G4 E5 D5 C5 A4=3 A4 A4 F5 E5 D5 G5 G5 G5 G5 A5 G5 F5 D5 C5=2 G5=2 "+JINGLE+" E5 D5 D5 E5 D5=2 G5=2 "+JINGLE+" G5 G5 F5 D5 C5=4","C C C F F G G C C C C F F G G C C C C C F C G G C C C C F C G C"],
+ ["Deck the Halls",.31,4,"G5=1.5 F5=.5 E5 D5 C5 D5 E5 C5 D5=.5 E5=.5 F5=.5 D5=.5 E5=1.5 D5=.5 C5 B4 C5=2 ".repeat(2)+"D5=1.5 E5=.5 F5 D5 E5=1.5 F5=.5 G5 D5 E5=.5 F#5=.5 G5 A5=.5 B5=.5 C6 B5 A5 G5=2 G5=1.5 F5=.5 E5 D5 C5 D5 E5 C5 A5=.5 A5=.5 A5=.5 A5=.5 G5=1.5 F5=.5 E5 D5 C5=2","C C G C C C G C G C C G C C F C"],
+ ["We Wish You a Merry Christmas",.3,3,"G4 C5 C5=.5 D5=.5 C5=.5 B4=.5 A4 A4 A4 D5 D5=.5 E5=.5 D5=.5 C5=.5 B4 G4 G4 E5 E5=.5 F5=.5 E5=.5 D5=.5 C5 A4 G4=.5 G4=.5 A4 D5 B4 C5=2 G4 C5 C5 C5 B4=2 B4 C5 B4 A4 G4=2 D5 E5 D5 C5 G5 G4 G4=.5 G4=.5 A4 D5 B4 C5=3","- C F D G E A F C C G D G C C F C",1],
+ ["Silent Night",.42,3,"G4=1.5 A4=.5 G4 E4=3 ".repeat(2)+"D5=2 D5 B4=3 C5=2 C5 G4=3 "+"A4=2 A4 C5=1.5 B4=.5 A4 G4=1.5 A4=.5 G4 E4=3 ".repeat(2)+"D5=2 D5 F5=1.5 D5=.5 B4 C5=3 E5=3 C5=1.5 G4=.5 E4 G4=1.5 F4=.5 D4 C4=6","C C C C G G C C F F C C F F C C G G C C C G C C"],
+ ["Jingle Bells",.25,4,JINGLE+" E5 D5 D5 E5 D5=2 G5=2 "+JINGLE+" G5 G5 F5 D5 C5=4","C C C C F C G G C C C C F C G C"]];
+const SONG={audio:null,out:null,
+ pitch(n){const m=/^([A-G])(#?)(\d)$/.exec(n);return 440*2**(({C:-9,D:-7,E:-5,F:-4,G:-2,A:0,B:2}[m[1]]+(m[2]?1:0)+(m[3]-4)*12)/12)},
+ /* Every sound of the whole concert, in order of time. */
+ score(){
+  const out=[];let at=0;for(const [name,beat,bar,tune,chords,lead=0] of CAROLS){out.push([at,"name",name]);let b=0;for(const w of tune.trim().split(/\s+/)){const [note,long="1"]=w.split("=");out.push([at+b*beat,"bell",this.pitch(note),Number(long)*beat]);b+=Number(long)}
+   const bars=chords.split(" ");bars.forEach((c,i)=>{if(c==="-")return;const when=at+(lead?lead+(i-1)*bar:i*bar)*beat;out.push([when,"choir",c,bar*beat]);if(name!=="Silent Night")for(let k=0;k<bar;k++)out.push([when+k*beat,"sleigh",k===0?1:.55])});at+=b*beat+.9}
+  out.length&&out.sort((a,b)=>a[0]-b[0]);out.end=at;return out;
+ },
+ play(){
+  if(this.audio)return;const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const a=this.audio=new A(),out=this.out=a.createGain();out.gain.value=.5;const soft=a.createDynamicsCompressor();out.connect(soft).connect(a.destination);a.resume?.();
+  const echo=a.createDelay(1),back=a.createGain();echo.delayTime.value=.23;back.gain.value=.22;echo.connect(back).connect(echo);back.connect(out);
+  const hiss=a.createBuffer(1,a.sampleRate*.12,a.sampleRate),d=hiss.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**2;
+  const tone=(kind,f,when,hold,loud,rise,to)=>{const o=a.createOscillator(),g=a.createGain();o.type=kind;o.frequency.value=f;g.gain.setValueAtTime(.0001,when);g.gain.exponentialRampToValueAtTime(loud,when+rise);g.gain.exponentialRampToValueAtTime(.0001,when+hold);o.connect(g).connect(to);o.start(when);o.stop(when+hold+.05)};
+  const throat=a.createBiquadFilter();throat.type="lowpass";throat.frequency.value=950;throat.Q.value=2.5;throat.connect(out);throat.connect(echo);
+  const CHORD={C:["C3","G3","C4","E4"],F:["F3","C4","F4","A4"],G:["G3","D4","G4","B4"],D:["D3","A3","D4","F#4"],A:["A3","E4","A4","C5"],E:["E3","B3","E4","G4"]};
+  const make={
+   bell:(when,f,hold)=>[[1,.15,1.3],[2.01,.06,.8],[3.02,.028,.45],[5.4,.014,.2]].forEach(([m,v,k])=>{tone("sine",f*m,when,Math.max(k,hold),v,.006,out);if(m===1)tone("sine",f,when,.9,.05,.006,echo)}),
+   choir:(when,c,hold)=>CHORD[c].forEach((n,i)=>{const f=this.pitch(n);tone("sawtooth",f*.998,when,hold+.25,i?.016:.03,.16,throat);tone("sawtooth",f*1.003,when,hold+.25,i?.016:.03,.2,throat)}),
+   sleigh:(when,v)=>{const s=a.createBufferSource(),h=a.createBiquadFilter(),g=a.createGain();s.buffer=hiss;h.type="highpass";h.frequency.value=6500;g.gain.value=.09*v;s.connect(h).connect(g).connect(out);s.start(when)}};
+  const list=this.score(),from=a.currentTime+.12;let next=0;
+  const button=document.createElement("button");button.id="songOff";button.className="paper";button.onclick=()=>this.stop();document.body.append(button);
+  /* Only the next second is prepared, so a small phone is never asked for everything at once. */
+  const ahead=()=>{if(this.audio!==a)return;while(next<list.length&&from+list[next][0]<a.currentTime+1.2){const [t,kind,x,y]=list[next++];if(kind==="name")button.textContent=x+". Stop";else make[kind](from+t,x,y)}if(a.currentTime>from+list.end+1)this.stop()};
+  ahead();this.wait=setInterval(ahead,250);
+ },
+ stop(){clearInterval(this.wait);document.getElementById("songOff")?.remove();const a=this.audio;if(!a)return;this.audio=null;try{this.out.gain.setTargetAtTime(.0001,a.currentTime,.12);setTimeout(()=>a.close(),700)}catch(e){}}
+};
+
+/* ---------- Welcome ---------- */
+const FLOWERS={
+ poppy:'<path d="M0 0C-3-30 3-55 0-84" class="stem"/><path d="M0-30c-13-3-18-11-20-20 11 1 18 8 20 20M0-44c10-3 15-9 17-17-10 1-15 7-17 17" fill="#5d7d4f"/><g transform="translate(0 -88)"><path d="M0 4C-20 8-24-10-13-16-10-26 10-26 13-16 24-10 20 8 0 4z" fill="#b3262e"/><path d="M0 4C-12 5-15-6-7-10-4-15 4-15 7-10 15-6 12 5 0 4z" fill="#8e1a22"/><circle cy="-5" r="4.500" fill="#1d2b22"/><circle cy="-5" r="1.800" fill="#e2b64c"/></g>',
+ daisy:'<path d="M0 0C4-22-3-42 0-64" class="stem"/><path d="M0-20c12-2 17-9 19-17-11 0-17 6-19 17" fill="#4c6b45"/><g transform="translate(0 -68)">'+Array.from({length:11},(_,i)=>`<ellipse cy="-9.500" rx="3" ry="7.500" fill="#f5f8f7" transform="rotate(${i*360/11})"/>`).join("")+'<circle r="5" fill="#e2b64c"/><circle r="2.600" fill="#c08a22"/></g>',
+ bellflower:'<path d="M0 0C-4-26 4-50-1-74c0-9 6-13 11-12" class="stem"/><path d="M0-24c-12-2-18-9-20-18 12 0 18 7 20 18" fill="#5d7d4f"/><g fill="#5fb8ae"><path d="M10-87c-7 2-9 9-9 16l4-3 4 4 4-4 4 3c1-8-1-14-7-16z"/><path d="M-1-60c-7 1-10 7-11 14l4-2 3 4 4-3 4 3c1-8 1-13-4-16z" fill="#7fd0c4"/></g>',
+ grain:'<path d="M0 0C5-28-4-60 3-94" class="stem"/><g fill="#e2b64c">'+Array.from({length:6},(_,i)=>`<ellipse cx="${i%2?7:-2}" cy="${-62-i*6}" rx="2.700" ry="6" transform="rotate(${i%2?28:-28} ${i%2?7:-2} ${-62-i*6})"/>`).join("")+'<ellipse cx="4" cy="-101" rx="2.600" ry="6.500"/></g>'};
+function meadow(count){
+ const kinds=Object.keys(FLOWERS);return `<svg class="meadow" viewBox="0 0 1200 170" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${Array.from({length:count},(_,i)=>{const x=(i+.5)/count*1200+((i*37)%23-11),edge=Math.abs(x-600)/600,s=(.55+edge*.75+((i*53)%10)/36).toFixed(2);return `<g transform="translate(${x.toFixed(0)} 172) scale(${i%2?-s:s} ${s})"><g class="sway" style="--n:${i%9}">${FLOWERS[kinds[(i*7+(i>>2))%4]]}</g></g>`}).join("")}</svg>`;
+}
+const HELLO=["Karibu","Akwaaba","Sawubona","Sannu da zuwa","Ẹ káàbọ̀","Dumela","Murakaza neza","Welcome"];
+function welcomeParty(){
+ const w=document.getElementById("welcome");if(!w)return;
+ w.insertAdjacentHTML("beforeend",meadow(26));
+ w.insertAdjacentHTML("afterbegin",`<div class="lamps xmas-only" aria-hidden="true">${Array.from({length:25},(_,i)=>`<i style="--n:${i%4};--y:${(Math.sin(i/24*Math.PI*4)**2).toFixed(2)}"></i>`).join("")}</div>`);
+ const hello=document.getElementById("hello");let at=0;const turn=setInterval(()=>{if(!w.isConnected){clearInterval(turn);return}at=(at+1)%HELLO.length;hello.innerHTML=`<i>${HELLO[at]}</i>`},1300);
+}
+
+/* ---------- Front page: choose a plan, make an account, pay ---------- */
+let FRONT_PLAN="starter";
+async function frontPlans(){
+ const box=document.getElementById("frontPlans");if(!box)return;
+ try{
+  const list=await (await fetch("/api/plans")).json();if(!Array.isArray(list)||!list.length)return;
+  list.sort((a,b)=>a.price_kes-b.price_kes);if(!list.some(p=>p.id===FRONT_PLAN))FRONT_PLAN=list[0].id;
+  const price=p=>"KSh "+Number(p.price_kes).toLocaleString("en-KE"),draw=()=>{const p=list.find(x=>x.id===FRONT_PLAN);box.innerHTML=list.map(x=>`<button type="button" data-plan="${esc(x.id)}" aria-pressed="${x.id===FRONT_PLAN}"><span>${esc(x.name)}</span><b>${price(x)}</b></button>`).join("");document.getElementById("frontPay").textContent="Pay "+price(p);document.getElementById("frontWhat").textContent=String(p.features||"").split(",").map(x=>x.trim()).filter(Boolean).slice(0,6).join(", ")+". 30 days."};
+  box.onclick=e=>{const b=e.target.closest("[data-plan]");if(b){FRONT_PLAN=b.dataset.plan;draw();box.querySelector(`[data-plan="${FRONT_PLAN}"]`).focus()}};draw();
+ }catch(e){}
+}
+function openAccount(mode){setAuthMode(mode);document.getElementById("auth").classList.add("asking");const field=document.getElementById(mode==="register"?"name":"em");field.focus({preventScroll:true});document.getElementById("authCard").scrollIntoView({block:"nearest"})}
+function closeAccount(){document.getElementById("auth").classList.remove("asking")}
+/* A new customer already pressed Pay, so the payment page opens without a second press. */
+function payChosenPlan(){
+ const method=chosenPayMethod(),button=document.querySelector(`[data-checkout-plan="${FRONT_PLAN}"]`);
+ if(button&&!button.disabled&&method&&method.value==="paystack"&&!ME.subscription_active)openPayment(FRONT_PLAN,button);
+}
+
+/* ---------- Live coding screen ---------- */
+/* Letters a second on the home page. A long project takes about an hour, like real work. */
+const LIVE_RATE=1;
+function downloadExample(){
+ const sample=CODE_SAMPLES[SAMPLE];if(!sample[2])return;
+ const link=document.createElement("a");link.download=sample[0];link.href=URL.createObjectURL(new Blob([sample[2]],{type:"text/plain;charset=utf-8"}));
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),8000);
+}
+const CODE_SAMPLES=[
+["routes.py","Shortest delivery route","from heapq import heappop, heappush\n\n\ndef shortest_path(graph, start, goal):\n    \"\"\"Return distance and route through a nonnegative weighted graph.\"\"\"\n    if any(cost < 0 for edges in graph.values() for cost in edges.values()):\n        raise ValueError(\"Distances must be nonnegative\")\n\n    queue = [(0, start)]\n    distances = {start: 0}\n    previous = {}\n\n    while queue:\n        distance, node = heappop(queue)\n        if distance != distances[node]:\n            continue\n        if node == goal:\n            route = [goal]\n            while route[-1] != start:\n                route.append(previous[route[-1]])\n            return distance, list(reversed(route))\n\n        for neighbor, cost in graph.get(node, {}).items():\n            candidate = distance + cost\n            if candidate < distances.get(neighbor, float(\"inf\")):\n                distances[neighbor] = candidate\n                previous[neighbor] = node\n                heappush(queue, (candidate, neighbor))\n\n    raise ValueError(\"No route found\")\n\n\nif __name__ == \"__main__\":\n    roads = {\n        \"A\": {\"B\": 8, \"C\": 2},\n        \"B\": {\"D\": 4},\n        \"C\": {\"B\": 1, \"D\": 9},\n        \"D\": {},\n    }\n    km, stops = shortest_path(roads, \"A\", \"D\")\n    print(f\"{' -> '.join(stops)} ({km} km)\")\n","A -> C -> B -> D (7 km)","Algorithms"],
+["app.py","Local SQLite API","\"\"\"Standalone, single-user localhost API. Run with python app.py.\"\"\"\nimport json\nimport os\nimport sqlite3\nimport tempfile\nfrom contextlib import nullcontext\nfrom contextlib import closing\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\nfrom pathlib import Path\n\nROOT = Path.cwd()\n\n\nclass App(BaseHTTPRequestHandler):\n    def reply(self, status, value, mime=\"application/json\"):\n        body = value if isinstance(value, bytes) else json.dumps(value).encode()\n        self.send_response(status)\n        self.send_header(\"Content-Type\", mime)\n        self.send_header(\"Content-Length\", str(len(body)))\n        self.send_header(\"Cache-Control\", \"no-store\")\n        self.send_header(\"X-Content-Type-Options\", \"nosniff\")\n        self.end_headers()\n        self.wfile.write(body)\n\n    def handle_request(self):\n        origin = \"127.0.0.1:\" + str(self.server.server_port)\n        if self.headers.get(\"Host\") != origin or self.headers.get(\"Origin\", \"http://\"+origin) != \"http://\"+origin:\n            return self.reply(403, {\"error\":\"Use the local application URL\"})\n        path = self.path.split(\"?\")[0]\n        if self.command == \"GET\" and path in (\"/\",\"/index.html\",\"/app.js\",\"/style.css\"):\n            file = ROOT / (path[1:] or \"index.html\")\n            if file.resolve().parent != ROOT or not file.is_file():\n                return self.reply(404,{})\n            return self.reply(200,file.read_bytes(),{\".html\":\"text/html; charset=utf-8\",\".css\":\"text/css\",\".js\":\"text/javascript\"}[file.suffix])\n        if path != \"/api/items\":\n            return self.reply(404, {\"error\":\"Unknown endpoint\"})\n        with closing(sqlite3.connect(self.server.database)) as db, db:\n            db.execute(\"CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY, name TEXT, detail TEXT, done INTEGER DEFAULT 0)\")\n            if self.command != \"GET\":\n                try:\n                    length = int(self.headers.get(\"Content-Length\",\"0\"))\n                    if not 0 < length <= 4096 or self.headers.get_content_type() != \"application/json\":\n                        raise ValueError\n                    data = json.loads(self.rfile.read(length))\n                    if self.command == \"POST\":\n                        name, detail = data[\"name\"].strip(), data[\"detail\"].strip()\n                        if not name or len(name)>100 or len(detail)>500:\n                            raise ValueError\n                        db.execute(\"INSERT INTO items(name,detail) VALUES(?,?)\",(name,detail))\n                    else:\n                        if type(data[\"id\"]) is not int or not 0 < data[\"id\"] < 2**63:\n                            raise ValueError\n                        query = \"DELETE FROM items WHERE id=?\" if self.command==\"DELETE\" else \"UPDATE items SET done=1-done WHERE id=?\"\n                        if not db.execute(query,(data[\"id\"],)).rowcount:\n                            return self.reply(404, {\"error\":\"Item no longer exists\"})\n                except (ValueError,KeyError,TypeError,AttributeError):\n                    return self.reply(400,{\"error\":\"Check the submitted fields\"})\n            db.row_factory = sqlite3.Row\n            items = [dict(r) for r in db.execute(\"SELECT * FROM items ORDER BY id DESC\")]\n        self.reply(200,items)\n\n    do_GET = do_POST = do_PATCH = do_DELETE = handle_request\n\n\ndef make_app(port=8000, database=\"items.sqlite3\"):\n    server = ThreadingHTTPServer((\"127.0.0.1\",port),App)\n    server.database = database\n    return server\n\n\nif __name__ == \"__main__\":\n    preview = os.getenv(\"STARTER_PREVIEW\") == \"1\"\n    with (tempfile.TemporaryDirectory() if preview else nullcontext(\".\")) as folder, make_app(int(os.getenv(\"PORT\",\"8000\")), str(Path(folder)/\"items.sqlite3\")) as server:\n        print(\"Open http://127.0.0.1:%d/\" % server.server_port,flush=True)\n        server.serve_forever()\n","Run python app.py locally. The API listens at http://127.0.0.1:8000/api/items.","Python API"],
+["test_app.py","API test suite","import unittest, tempfile, threading, json, urllib.request\nfrom app import make_app\n\nclass TestAPI(unittest.TestCase):\n    def test_crud(self):\n        with tempfile.TemporaryDirectory() as folder, make_app(0,folder+\"/test.db\") as http:\n            threading.Thread(target=http.serve_forever,daemon=True).start()\n            def call(method=\"GET\",body=None):\n                req=urllib.request.Request(\"http://127.0.0.1:%d/api/items\"%http.server_port,\n                    data=json.dumps(body).encode() if body else None,method=method,headers={\"Content-Type\":\"application/json\"})\n                with urllib.request.urlopen(req,timeout=4) as r:\n                    return json.load(r)\n            try:\n                self.assertEqual(call(),[])\n                item=call(\"POST\",{\"name\":\"First\",\"detail\":\"Example\"})[0]\n                self.assertEqual(call()[0][\"name\"],\"First\")\n                self.assertEqual(call(\"PATCH\",{\"id\":item[\"id\"]})[0][\"done\"],1)\n                self.assertEqual(call(\"DELETE\",{\"id\":item[\"id\"]}),[])\n            finally:\n                http.shutdown()\n\nif __name__==\"__main__\":\n    unittest.main()\n","Save app.py beside test_app.py and run python test_app.py.","API tests"],
+["orbit-courier.html","Orbit Courier",null,undefined,"Arcade game","/studio7/orbit.txt?v=7"],
+["totals.py","Expected output",`from decimal import Decimal
+
+def subtotal(prices):
+    return sum(prices, Decimal("0.00"))
+
+cart = [Decimal("24.50"), Decimal("8.75")]
+print(f"Total: {subtotal(cart):.2f}")`,"Total: 33.25","Python"],
+["dashboard.css","Responsive dashboard",`.balance {
+    display: grid;
+    gap: 12px;
+    max-width: 24rem;
+    margin: 2rem auto;
+    padding: 24px;
+    border-radius: 16px;
+    background: #143944;
+    color: #f1faf8;
+    font: 16px system-ui;
+}
+
+.balance strong {
+    color: #72efc6;
+    font-size: clamp(28px, 7vw, 44px);
+}`,null,"CSS"],
+["restaurant.html","Restaurant website",null,undefined,"Website","/lesson-restaurant.txt?v=1"],
+["money.html","Money app",null,undefined,"Phone app","/lesson-money-app.txt?v=1"],
+["spreadsheet.html","Spreadsheet software",null,undefined,"Software","/lesson-spreadsheet.txt?v=1"],
+
+["shop.html","Pendo Store",`<style>
+  body { margin: 0; font-family: system-ui; background: #f4f7f8; color: #16292d }
+  header { padding: 26px; background: #27494a; color: white }
+</style>
+<header>
+  <h1>Pendo Store</h1>
+  <p>Baskets made by hand, delivered to you.</p>
+</header>
+<style>
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 18px }
+  article { background: white; border-radius: 12px; padding: 12px }
+  .photo { height: 84px; border-radius: 8px }
+  .sun  { background: radial-gradient(circle, #f3d487, #b98322) }
+  .sea  { background: radial-gradient(circle, #a9efe5, #2f8579) }
+</style>
+<main>
+  <article>
+    <div class="photo sun"></div>
+    <h3>Market basket</h3>
+    <b>1,200</b>
+  </article>
+  <article>
+    <div class="photo sea"></div>
+    <h3>Beach basket</h3>
+    <b>1,650</b>
+  </article>
+</main>
+<style>
+  button { margin: 0 18px; padding: 13px 22px; border: 0;
+           border-radius: 99px; background: #b3262e; color: white }
+</style>
+<button>Order now</button>`],
+["dashboard.html","Farm records",`<style>
+  body { margin: 0; padding: 20px; font-family: system-ui; background: #16292d; color: #e9f4f4 }
+  h1 { font-size: 24px }
+</style>
+<h1>Milk this week</h1>
+<style>
+  .days { display: flex; align-items: end; gap: 9px; height: 130px }
+  .days div { flex: 1; border-radius: 6px 6px 0 0; background: #5fe0cf }
+</style>
+<section class="days">
+  <div style="height: 48%"></div>
+  <div style="height: 62%"></div>
+  <div style="height: 55%"></div>
+  <div style="height: 81%"></div>
+  <div style="height: 74%"></div>
+  <div style="height: 96%"></div>
+</section>
+<style>
+  table { width: 100%; margin-top: 18px; border-collapse: collapse }
+  td { padding: 10px 0; border-bottom: 1px solid #33545a }
+</style>
+<table>
+  <tr><td>Neema</td><td>18 litres</td></tr>
+  <tr><td>Baraka</td><td>22 litres</td></tr>
+  <tr><td>Zuri</td><td>16 litres</td></tr>
+</table>`],
+["booking.html","Salon booking",`<style>
+  body { margin: 0; font-family: Georgia, serif; background: #e7eff1; color: #203539 }
+  .top { padding: 34px 24px; background: linear-gradient(120deg, #8ca3ab, #dbe5ee) }
+</style>
+<div class="top">
+  <h1>Zawadi Hair</h1>
+  <p>Choose a style and a time.</p>
+</div>
+<style>
+  form { display: grid; gap: 12px; padding: 22px; font-family: system-ui }
+  select, input { padding: 12px; border: 1px solid #9fb6bd; border-radius: 10px }
+</style>
+<form>
+  <label>Style</label>
+  <select>
+    <option>Knotless braids</option>
+    <option>Twists</option>
+  </select>
+  <label>Time</label>
+  <input value="Saturday, 10:00">
+</form>
+<style>
+  .book { display: block; margin: 0 22px; padding: 14px; text-align: center;
+          border-radius: 10px; background: #e2b64c; font-family: system-ui }
+</style>
+<a class="book">Book my chair</a>`],
+["market.py", "What it prints", "\"\"\"Finds the best day for a market seller.\"\"\"\nfrom collections import defaultdict\nfrom dataclasses import dataclass\n\n\n@dataclass\nclass Sale:\n    day: str\n    item: str\n    quantity: int\n    price: int\n\n    @property\n    def total(self):\n        return self.quantity * self.price\n\n\nSALES = [\n    Sale(\"Friday\", \"Mangoes\", 42, 30),\n    Sale(\"Friday\", \"Tomatoes\", 60, 15),\n    Sale(\"Saturday\", \"Mangoes\", 75, 30),\n    Sale(\"Saturday\", \"Avocados\", 38, 25),\n    Sale(\"Sunday\", \"Tomatoes\", 90, 15),\n]\n\n\ndef by_day(sales):\n    totals = defaultdict(int)\n    for sale in sales:\n        totals[sale.day] += sale.total\n    return dict(totals)\n\n\ndef bar(amount, most, width=24):\n    return \"#\" * round(amount / most * width)\n\n\ntotals = by_day(SALES)\nmost = max(totals.values())\nfor day, amount in totals.items():\n    print(f\"{day:<10}{amount:>6,}  {bar(amount, most)}\")\n\nbest = max(totals, key=totals.get)\nprint(f\"Best day: {best}\")", "Friday     2,160  ################\nSaturday   3,200  ########################\nSunday     1,350  ##########\nBest day: Saturday", "Python"],
+["delivery.js", "What it prints", "// Plans the shortest delivery round, one stop at a time\nconst shop = { name: \"Shop\", x: 0, y: 0 };\nconst stops = [\n  { name: \"Amara\", x: 4, y: 7 },\n  { name: \"Tunde\", x: 1, y: 2 },\n  { name: \"Lerato\", x: 6, y: 3 },\n  { name: \"Yusuf\", x: 2, y: 8 },\n];\n\nconst distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);\n\nfunction planRound(start, places) {\n  const left = [...places];\n  const round = [start];\n  let travelled = 0;\n  while (left.length > 0) {\n    const here = round.at(-1);\n    left.sort((a, b) => distance(here, a) - distance(here, b));\n    const next = left.shift();\n    travelled += distance(here, next);\n    round.push(next);\n  }\n  travelled += distance(round.at(-1), start);\n  return { round, travelled };\n}\n\nconst { round, travelled } = planRound(shop, stops);\nround.slice(1).forEach((stop, i) => {\n  console.log(`${i + 1}. ${stop.name}`);\n});\nconsole.log(`Back at the shop after ${travelled.toFixed(1)} km`);", "1. Tunde\n2. Lerato\n3. Amara\n4. Yusuf\nBack at the shop after 22.3 km", "JavaScript"],
+["receipt.php", "What it prints", "<?php\n// Checks an order and prints a safe receipt\ndeclare(strict_types=1);\n\n$prices = ['rice' => 190, 'oil' => 340, 'soap' => 120];\n$order = ['rice' => 3, 'oil' => 1, 'soap' => 2];\n$customer = 'Zainab <b>Bello<\/b>';\n\nfunction lineTotal(int $price, int $quantity): int\n{\n    if ($quantity < 1) {\n        throw new InvalidArgumentException('Quantity must be 1 or more');\n    }\n    return $price * $quantity;\n}\n\n$total = 0;\n$lines = [];\nforeach ($order as $item => $quantity) {\n    $amount = lineTotal($prices[$item], $quantity);\n    $total += $amount;\n    $lines[] = ucfirst($item) . ' x' . $quantity . ' = ' . $amount;\n}\n\necho 'Receipt for ' . strip_tags($customer) . \"\\n\";\necho implode(\"\\n\", $lines) . \"\\n\";\necho 'Total: ' . number_format($total) . \"\\n\";", "Receipt for Zainab Bello\nRice x3 = 570\nOil x1 = 340\nSoap x2 = 240\nTotal: 1,150", "PHP"],
+["Queue.java", "What it prints", "import java.util.ArrayDeque;\nimport java.util.List;\n\n/** A clinic queue where urgent patients go first. */\npublic class Queue {\n    record Patient(String name, boolean urgent) {}\n\n    private final ArrayDeque<Patient> urgent = new ArrayDeque<>();\n    private final ArrayDeque<Patient> normal = new ArrayDeque<>();\n\n    void add(Patient patient) {\n        (patient.urgent() ? urgent : normal).addLast(patient);\n    }\n\n    Patient next() {\n        return urgent.isEmpty() ? normal.pollFirst() : urgent.pollFirst();\n    }\n\n    public static void main(String[] args) {\n        Queue queue = new Queue();\n        List.of(\n            new Patient(\"Achieng\", false),\n            new Patient(\"Musa\", true),\n            new Patient(\"Naledi\", false),\n            new Patient(\"Ibrahim\", true)\n        ).forEach(queue::add);\n\n        Patient patient;\n        while ((patient = queue.next()) != null) {\n            String note = patient.urgent() ? \" (urgent)\" : \"\";\n            System.out.println(\"Now seeing \" + patient.name() + note);\n        }\n    }\n}", "Now seeing Musa (urgent)\nNow seeing Ibrahim (urgent)\nNow seeing Achieng\nNow seeing Naledi", "Java"],
+["savings.sql", "What it prints", "-- A savings group: who saved, and who is behind\nCREATE TABLE members (id INTEGER PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE savings (\n  member_id INTEGER REFERENCES members(id),\n  month TEXT NOT NULL,\n  amount INTEGER CHECK (amount > 0)\n);\n\nINSERT INTO members (id, name) VALUES\n  (1, 'Wanjiru'), (2, 'Kojo'), (3, 'Fatou');\nINSERT INTO savings VALUES\n  (1, '2026-10', 2000), (1, '2026-11', 2500),\n  (2, '2026-10', 1500), (2, '2026-11', 1500),\n  (3, '2026-10', 3000);\n\nSELECT m.name,\n       COUNT(s.amount) AS months,\n       SUM(s.amount)   AS saved,\n       CASE WHEN COUNT(s.amount) < 2 THEN 'behind' ELSE 'up to date' END AS state\nFROM members m\nLEFT JOIN savings s ON s.member_id = m.id\nGROUP BY m.id\nORDER BY saved DESC;", "Wanjiru | 2 | 4500 | up to date\nKojo    | 2 | 3000 | up to date\nFatou   | 1 | 3000 | behind", "SQL"]];
+const sampleLanguage=s=>s[4]||"HTML and CSS";
+const CODE_WORDS=/^(?:abstract|as|break|case|catch|class|const|continue|def|default|echo|elif|else|end|except|extends|final|finally|for|foreach|from|function|if|import|in|interface|let|new|not|null|or|and|private|public|raise|record|return|static|switch|then|this|throw|try|var|void|when|while|with|yield|int|boolean|declare|use|select|insert|into|values|create|table|primary|key|references|check|left|join|on|group|by|order|desc|sum|count|integer|text|None|True|False|true|false)$/i;
+function colourProgram(line,file){
+ const note=file.endsWith(".sql")?"--":file.endsWith(".py")?"#":"//|/\\*|\\*(?= )",re=new RegExp(`("(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|\`(?:[^\`])*\`)|((?:${note}).*$)|([A-Za-z_$][\\w$]*)|(\\d[\\d_.]*)`,"g");let html="",at=0;
+ for(const m of line.matchAll(re)){html+=esc(line.slice(at,m.index));const t=esc(m[0]);html+=m[1]?`<s>${t}</s>`:m[2]?`<em>${t}</em>`:m[4]?`<u>${t}</u>`:CODE_WORDS.test(m[3])?`<b>${t}</b>`:t;at=m.index+m[0].length}
+ return html+esc(line.slice(at));
+}
+function colourCode(line,inStyle){
+ const t=esc(line);
+ if(inStyle)return t.replace(/(#[0-9a-f]{3,6}\b)|([\w-]+)(?=\s*:)|\b(\d+(?:\.\d+)?(?:px|%|deg|fr)?)\b/gi,(a,c,p,n)=>c?`<s>${c}</s>`:p?`<b>${p}</b>`:`<u>${n}</u>`);
+ return t.replace(/(&lt;\/?)([\w-]+)|(&quot;.*?&quot;)|\b(class|style|value)(?==)/g,(a,open,tag,text,name)=>tag?`${open}<b>${tag}</b>`:text?`<s>${text}</s>`:`<em>${name}</em>`);
+}
+let LIVE=null,SAMPLE=0,livePaused=false;
+function previewLesson(){
+ const sample=CODE_SAMPLES[SAMPLE],box=document.getElementById("liveCode");
+ if(!box)return;
+ cancelAnimationFrame(LIVE);
+ document.getElementById("liveFile").textContent=sample[0];
+ document.getElementById("liveKind").textContent="Example · paused";
+ document.getElementById("liveName").textContent="Source walkthrough";
+ document.getElementById("liveFrame").hidden=true;
+ const out=document.getElementById("liveOut");out.hidden=false;out.textContent="Read the example, then try your own solution. Playback is automated and does not count as personal input.";
+ const state={};
+ box.innerHTML="<ol>"+(sample[2]||"").split("\n").slice(0,16).map(line=>"<li>"+paintCode(line,sample[0],state)+"</li>").join("")+"</ol>";
+ document.getElementById("saveExample").disabled=!sample[2];
+ document.getElementById("pauseSource").hidden=true;
+}
+function liveScreen(){return `<section class="monitor live" aria-label="Example of live coding"><div class="monitor-bar"><span class="demo-badge">Code example</span><b id="liveFile"></b><span class="tagline" id="liveKind"></span><span class="grow"></span><select id="demoRate" aria-label="Code example speed"><option value="0.6666666666666666">Natural · ~40 WPM</option><option value="0.3333333333333333">Steady · 3 sec / word</option><option value="0.25">Slow · 4 sec / word</option><option value="0.125">Extra slow · 8 sec / word</option><option value="0.5">1 word / 2 sec</option><option value="1">1 word/sec</option><option value="0">1 hour</option><option value="5">5 words/sec</option></select><button type="button" id="pauseSource" onclick="livePaused=!livePaused;this.textContent=livePaused?'Resume':'Pause'">Pause</button><button type="button" onclick="openEngineering()">Engineering workspace</button><button type="button" onclick="runLive()">Play example</button><button type="button" onclick="nextSample()">Next example</button><button type="button" id="saveExample" disabled onclick="downloadExample()">Download source</button><button type="button" id="liveExpand" onclick="liveFull()">Full screen code</button></div><div class="live-body"><div class="live-code" id="liveCode" tabindex="0" aria-label="Source code example"></div><div class="live-page"><p id="liveName"></p><pre id="liveOut" hidden></pre><iframe id="liveFrame" title="Page made by the example code" sandbox="allow-same-origin" tabindex="-1"></iframe></div></div></section><div class="cad-ideas langs" role="group" aria-label="Choose a language">${[...new Set(CODE_SAMPLES.map(sampleLanguage))].map(n=>`<button type="button" class="chip" data-lang="${n}" onclick="showLanguage(this.dataset.lang)">${n}</button>`).join("")}</div>`}
+function showLanguage(name){SAMPLE=CODE_SAMPLES.findIndex(s=>sampleLanguage(s)===name);runLive()}
+function liveFull(){
+ const m=document.querySelector(".monitor.live");if(!m)return;
+ if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});return}
+ if(m.classList.contains("fill")){m.classList.remove("fill");liveLabel();return}
+ const fallback=()=>{m.classList.add("fill");liveLabel()};
+ if(m.requestFullscreen)m.requestFullscreen().catch(fallback);else fallback();
+}
+function liveLabel(){
+ const button=document.getElementById("liveExpand");
+ if(button)button.textContent=document.querySelector(".monitor.live.fill,.monitor.live:fullscreen")?"Exit full screen":"Full screen code";
+}
+document.addEventListener("fullscreenchange",liveLabel);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")queueMicrotask(liveLabel)});
+function nextSample(){SAMPLE=(SAMPLE+1)%CODE_SAMPLES.length;runLive()}
+async function runLive(){
+ cancelAnimationFrame(LIVE);livePaused=false;const pause=document.getElementById("pauseSource");if(pause){pause.textContent="Pause";pause.hidden=CALM}const box=document.getElementById("liveCode");let frame=document.getElementById("liveFrame");if(!box||!frame)return;
+ const saveExample=document.getElementById("saveExample");saveExample.disabled=true;const pick=SAMPLE,sample=CODE_SAMPLES[pick],[file,name,,prints,,url]=sample,language=sampleLanguage(sample),out=document.getElementById("liveOut");document.getElementById("liveKind").textContent=language+" example";out.hidden=!prints;out.textContent="";document.querySelectorAll("[data-lang]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lang===language));document.getElementById("liveFile").textContent=file;document.getElementById("liveName").textContent=prints?"Expected output":name;box.innerHTML="<ol></ol>";
+ /* Long projects run their own scripts, so their frame gets no access to this site. */
+ const fresh=document.createElement("iframe");fresh.id="liveFrame";fresh.title="Page made by the example code";fresh.tabIndex=-1;fresh.setAttribute("sandbox",url?"allow-scripts allow-forms":"allow-same-origin");fresh.hidden=!!prints;frame.replaceWith(fresh);frame=fresh;
+ if(!sample[2]){try{const r=await fetch(url);if(!r.ok)throw 0;sample[2]=(await r.text()).replace(/\r\n?/g,"\n").trimEnd()}catch(e){if(pick===SAMPLE&&box.isConnected){SAMPLE=CODE_SAMPLES.findIndex(s=>s[2]);runLive()}return}if(pick!==SAMPLE||!frame.isConnected)return}
+ saveExample.disabled=false;
+ const arcade=language==="Arcade game";
+ if(arcade){frame.srcdoc=sample[2];frame.tabIndex=0;frame.style.pointerEvents="auto";frame.title="Play Orbit Courier"}
+ if(language==="Python API"||language==="API tests")document.getElementById("liveName").textContent="Run locally";
+ const text=sample[2],lines=text.split("\n"),times=sourceTimes(text),list=box.firstChild,state={in:""},page=url?null:frame.contentDocument;let sheet;
+ if(page){page.open();page.write("<!doctype html>");if(language==="CSS"){page.write('<style></style><section class="balance">Available balance<strong>KES 24,850</strong>Updated today</section>');sheet=page.querySelector("style")}}
+ let row=0,done=0,start=0,clock=0,last=0,item=null,rest=0;
+ const show=()=>{if(url&&!arcade)frame.srcdoc=runnable(lines.slice(0,row).join("\n"))},next=()=>{const stay=box.scrollHeight-box.scrollTop-box.clientHeight<90;item=document.createElement("li");item.className="now";list.append(item);if(stay)box.scrollTop=box.scrollHeight};
+ const finish=()=>{const line=lines[row];item.innerHTML=paintCode(line,file,state);item.classList.remove("now");if(sheet)sheet.textContent+=line+"\n";else if(page&&!prints)page.write(line+"\n");row++;if(prints&&row===lines.length)out.textContent=prints;if(url&&/^(<\/style>|<\/script>|\/\/ |<!-- )/.test(lines[row]||"<!-- "))show();item=null};
+ if(CALM){while(row<lines.length){next();finish()}page?.close();show();box.scrollTop=0;return}
+ const step=now=>{
+  if(!box.isConnected||!frame.isConnected)return;LIVE=requestAnimationFrame(step);if(document.hidden){livePaused=true;if(pause)pause.textContent="Resume"}if(livePaused){last=now;return}
+  if(now-last<40)return;const gap=Math.min(200,now-last);last=now;
+  if(row>=lines.length){cancelAnimationFrame(LIVE);if(pause)pause.hidden=true;return}
+  const pace=Number(document.getElementById("demoRate").value);clock+=gap/1000*(pace===2/3?pace:pace?(times.at(-1)-clock<Math.min(5,times.at(-1)/4)?pace/2:pace):times.at(-1)/3600);if(!item)next();
+  while(done<text.length&&times[done+1]<=clock){if(text[done]==="\n"){finish();next();start=done+1}done++}
+  if(done>=text.length){finish();page?.close();return}
+  const now2=text.slice(start,done)||" ";if(item.textContent!==now2){const stay=box.scrollHeight-box.scrollTop-box.clientHeight<90;item.innerHTML=paintCode(now2,file,{...state});if(stay)box.scrollTop=box.scrollHeight}
+ };LIVE=requestAnimationFrame(step);
+}
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement)document.querySelectorAll(".monitor.fill").forEach(m=>m.classList.remove("fill"))});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".monitor.fill").forEach(m=>m.classList.remove("fill"))});
+
+/* ---------- Search in the top bar ---------- */
+const PLACES=[["overview","Live coding"],["cad","FreeCAD 3D design"],["excel","Excel sheets"],["practice","Coding sessions"],["loggy","Skills practice"],["projects","Projects"],["cinema","Story videos"],["plans","Pay"],["help","Help"],["settings","Settings"],["usage","Usage"]];
+async function findThings(text){
+ const list=document.getElementById("found"),want=text.trim().toLowerCase();if(!want){list.hidden=true;return}
+ if(!findThings.projects||Date.now()-findThings.when>20000){findThings.when=Date.now();try{const p=await api("GET","/projects");findThings.projects=Array.isArray(p)?p:[]}catch(e){findThings.projects=[]}}
+ if(document.getElementById("find").value!==text)return;
+ const open=ME&&(ME.subscription_active||ME.is_owner),rows=[...PLACES.filter(([k,n])=>n.toLowerCase().includes(want)&&(open||["plans","help","settings"].includes(k))).map(([k,n])=>`<button type="button" onclick="go('${k}')">${n}</button>`),...(open?findThings.projects.filter(p=>p.name.toLowerCase().includes(want)).slice(0,6).map(p=>`<button type="button" onclick="open_(${p.id})">${esc(p.name)}</button>`):[])];
+ list.innerHTML=rows.join("")||"<p>Nothing found.</p>";list.hidden=false;
+}
+document.addEventListener("click",e=>{const list=document.getElementById("found");if(list&&!e.target.closest(".find")){list.hidden=true}else if(list&&e.target.closest("#found button")){list.hidden=true;document.getElementById("find").value=""}});
+
+/* ---------- 3D studio ---------- */
+const PARTS={};
+async function openPart(file,name,waiting,extra){
+ const view=ACTIVE_VIEW_ID;$("#main").innerHTML=`<p class="empty">${waiting}</p>`;
+ PARTS[file]=PARTS[file]||new Promise((done,fail)=>{const s=document.createElement("script");s.src=["cad.js","excel.js","practice.js","loggy.js"].includes(file)?`/studio20/${file}?v=23`:`/${file}?v=source-6`;s.onload=done;s.onerror=()=>{delete PARTS[file];s.remove();fail(Error(file+" did not load"))};document.head.append(s)});
+ await PARTS[file];if(view!==ACTIVE_VIEW_ID)return;window[name].open($("#main"),{api,esc,icon,loud,...extra});
+}
+const excel=()=>{const pick=KIT_SHEET;KIT_SHEET=null;return openPart("excel.js","FCAExcel","Opening the Excel studio.",{pick})};
+let STUDY=null;
+const practice=async()=>{const own=STUDY;STUDY=null;await openPart("practice.js","FCAPractice","Opening the coding sessions.");if(own&&document.querySelector(".practice")){FCAPractice.study(own.title,own.file,own.code);FCAPractice.open($("#main"),{api,esc,icon,loud})}};
+const loggy=()=>openPart("loggy.js","FCALoggy","Opening the Skills practice.");
+const cad=()=>{const pick=DESIGN_PICK;DESIGN_PICK=null;return openPart("cad.js","FCACad","Opening the 3D studio.",{pick})};
+
